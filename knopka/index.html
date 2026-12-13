@@ -69,9 +69,10 @@ h2{font-size:18px;margin:20px 2px 8px;color:#9fb0c8;font-weight:600}
 
 <div id="sheet"><div class="in">
   <h2 style="margin-top:0;color:#fff">Настройки</h2>
-  <p id="keyHelp"><b>Ключ OpenAI</b> — это «пароль», чтобы приложение могло слушать и отвечать. Он хранится только в этом телефоне.</p>
+  <div id="keyBox"><p id="keyHelp"><b>Ключ OpenAI</b> — это «пароль», чтобы приложение могло слушать и отвечать. Он хранится только в этом телефоне.</p>
   <input type="password" id="key" placeholder="sk-..." autocomplete="off" autocapitalize="off" spellcheck="false">
-  <p class="mini">Где взять: platform.openai.com → API keys → Create new secret key. На счёте OpenAI должно быть немного денег (хватит нескольких долларов на месяцы).</p>
+  <p class="mini">Где взять: platform.openai.com → API keys → Create new secret key. На счёте OpenAI должно быть немного денег (хватит нескольких долларов на месяцы).</p></div>
+  <div id="codeBox" style="display:none"><p><b>Код доступа</b></p><input type="text" id="codeIn" placeholder="код из ссылки" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
   <label><input type="checkbox" id="speak"> Читать ответы вслух</label>
   <div class="bar">
     <button class="btn" id="save" style="background:#2eb85c">Сохранить</button>
@@ -92,7 +93,15 @@ const $=id=>document.getElementById(id);
 const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
           set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let notes=LS.get('kn_notes',[]);
+/* Адрес «посредника» (Cloudflare Worker). Если пусто — приложение работает напрямую с ключом из настроек. */
+const PROXY='';
+const BASE=PROXY||'https://api.openai.com';
 let apiKey=LS.get('kn_key','');
+let code=LS.get('kn_code','');
+try{const u=new URL(location.href);const c=u.searchParams.get('code');
+  if(c){code=c.trim();LS.set('kn_code',code);u.searchParams.delete('code');history.replaceState(null,'',u.pathname+u.search+u.hash)}}catch(e){}
+const authHdr=()=>PROXY?{'X-Code':code}:{Authorization:'Bearer '+apiKey};
+const hasAuth=()=>PROXY?!!code:!!apiKey;
 let speakOn=LS.get('kn_speak',true);
 let history=[];
 let busy=false;
@@ -125,14 +134,14 @@ function addNote(text){notes.push({id:Date.now()+Math.random().toString(36).slic
 
 /* ---------- OpenAI ---------- */
 function errText(r,body){
-  if(r.status===401)return 'Ключ не подошёл. Проверьте его в настройках ⚙️';
-  if(r.status===429)return 'На счёте OpenAI закончились деньги или слишком много запросов. Проверьте баланс на platform.openai.com';
+  if(r.status===401)return PROXY?'Код доступа не подошёл. Попросите новую ссылку':'Ключ не подошёл. Проверьте его в настройках ⚙️';
+  if(r.status===429||r.status===402)return 'Закончились деньги на счёте или слишком много запросов. Попробуйте позже';
   return 'Ошибка '+r.status+(body&&body.error?': '+body.error.message:'');
 }
 async function transcribe(blob,ext){
   const mk=model=>{const f=new FormData();f.append('file',blob,'rec.'+ext);f.append('model',model);return f};
-  let r=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+apiKey},body:mk('gpt-4o-mini-transcribe')});
-  if(!r.ok&&r.status!==401&&r.status!==429)r=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+apiKey},body:mk('whisper-1')});
+  let r=await fetch(BASE+'/v1/audio/transcriptions',{method:'POST',headers:authHdr(),body:mk('gpt-4o-mini-transcribe')});
+  if(!r.ok&&r.status!==401&&r.status!==429)r=await fetch(BASE+'/v1/audio/transcriptions',{method:'POST',headers:authHdr(),body:mk('whisper-1')});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(errText(r,j));
   return (j.text||'').trim();
@@ -147,7 +156,7 @@ async function askAI(question){
    'Если вопрос общий — отвечай как обычный умный помощник: коротко, по делу, можно дать совет. Отвечай на том языке, на котором задан вопрос (обычно по-русски). Не используй списки и форматирование, если не просили.\n\n'+
    'ЗАПИСИ:\n'+mem;
   const msgs=[{role:'system',content:sys},...history.slice(-8),{role:'user',content:question}];
-  const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4o-mini',messages:msgs,temperature:0.3})});
+  const r=await fetch(BASE+'/v1/chat/completions',{method:'POST',headers:{...authHdr(),'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4o-mini',messages:msgs,temperature:0.3})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(errText(r,j));
   const a=(j.choices&&j.choices[0]&&j.choices[0].message.content||'').trim();
@@ -179,7 +188,7 @@ function showNote(t){
 }
 
 /* ---------- действия ---------- */
-function needKey(){if(!apiKey){openSheet();setStatus('Сначала вставьте ключ OpenAI');return true}return false}
+function needKey(){if(!hasAuth()){openSheet();setStatus(PROXY?'Нужна ссылка с кодом доступа':'Сначала вставьте ключ OpenAI');return true}return false}
 async function doSave(text){
   if(!text){setStatus('Не расслышала. Попробуйте ещё раз');return}
   addNote(text);showNote(text);setStatus('Готово. Запомнила');vib(60);
@@ -270,14 +279,14 @@ $('tSave').onclick=()=>textAction('save');
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')textAction('ask')});
 
 /* ---------- настройки ---------- */
-function openSheet(){$('key').value=apiKey;$('speak').checked=speakOn;$('sheet').style.display='flex'}
+function openSheet(){$('keyBox').style.display=PROXY?'none':'block';$('codeBox').style.display=PROXY?'block':'none';$('codeIn').value=code;$('key').value=apiKey;$('speak').checked=speakOn;$('sheet').style.display='flex'}
 $('gear').onclick=openSheet;
 $('close').onclick=()=>{$('sheet').style.display='none'};
 $('save').onclick=()=>{
-  apiKey=$('key').value.trim();speakOn=$('speak').checked;
+  apiKey=$('key').value.trim();if(PROXY){code=$('codeIn').value.trim();LS.set('kn_code',code)}speakOn=$('speak').checked;
   LS.set('kn_key',apiKey);LS.set('kn_speak',speakOn);
   $('sheet').style.display='none';
-  setStatus(apiKey?'Сохранено. Держите кнопку и говорите':'Вставьте ключ OpenAI');
+  setStatus(hasAuth()?'Сохранено. Держите кнопку и говорите':(PROXY?'Нужен код доступа':'Вставьте ключ OpenAI'));
 };
 $('exp').onclick=()=>{
   const b=new Blob([JSON.stringify({app:'knopka',notes},null,1)],{type:'application/json'});
@@ -299,7 +308,7 @@ $('file').onchange=async e=>{
 };
 
 render();
-if(!apiKey){setStatus('Нажмите ⚙️ и вставьте ключ OpenAI');setTimeout(openSheet,400)}
+if(!hasAuth()){setStatus(PROXY?'Откройте приложение по ссылке с кодом':'Нажмите ⚙️ и вставьте ключ OpenAI');if(!PROXY)setTimeout(openSheet,400)}
 })();
 </script>
 </body>
