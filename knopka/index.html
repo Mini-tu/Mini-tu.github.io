@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#181c26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="КНОПКА">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>КНОПКА</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#181c26;color:#f2f4f8;font-family:-apple-system,system-ui,Roboto,Arial,sans-serif;font-size:18px}
+body{padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 24px);max-width:560px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 2px 6px}
+h1{margin:0;font-size:26px;letter-spacing:2px}
+.gear{background:none;border:0;color:#aab;font-size:28px;padding:6px 10px}
+#status{min-height:30px;text-align:center;color:#9fb0c8;font-size:17px;margin:4px 0 8px}
+#answer{background:#222839;border-radius:18px;padding:14px 16px;margin:0 0 14px;line-height:1.4;white-space:pre-wrap;display:none}
+#answer .q{color:#9fb0c8;font-size:15px;margin-bottom:6px}
+#answer .say{margin-top:10px;background:#2c344b;color:#fff;border:0;border-radius:12px;padding:8px 14px;font-size:16px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.big{aspect-ratio:1;border:0;border-radius:50%;color:#fff;font-weight:700;font-size:19px;letter-spacing:1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .08s,box-shadow .08s}
+.big span{font-size:44px;line-height:1}
+.big small{font-size:13px;font-weight:400;opacity:.9;letter-spacing:0}
+#bAsk{background:#2eb85c;box-shadow:0 6px 0 #1f8a43}
+#bSave{background:#f08a24;box-shadow:0 6px 0 #b8650f}
+.big.on{transform:translateY(5px) scale(1.04);box-shadow:0 0 0 10px rgba(255,255,255,.18)}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row input{flex:1;min-width:0;background:#222839;border:1px solid #333b52;border-radius:14px;color:#fff;padding:13px;font-size:17px}
+.row button,.btn{background:#2c344b;color:#fff;border:0;border-radius:14px;padding:0 14px;font-size:16px}
+.btn{padding:12px 16px}
+h2{font-size:18px;margin:20px 2px 8px;color:#9fb0c8;font-weight:600}
+.note{background:#222839;border-radius:14px;padding:11px 13px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start}
+.note .t{flex:1;line-height:1.35;word-break:break-word}
+.note .d{color:#8190aa;font-size:13px;margin-top:3px}
+.note button{background:none;border:0;color:#aab;font-size:20px;padding:2px 6px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:5}
+#sheet .in{background:#222839;width:100%;max-width:560px;margin:0 auto;border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 20px);max-height:92vh;overflow:auto}
+#sheet input[type=password],#sheet input[type=text]{width:100%;background:#181c26;border:1px solid #333b52;border-radius:12px;color:#fff;padding:12px;font-size:16px;margin:6px 0 12px}
+#sheet p{margin:6px 0;line-height:1.4;font-size:16px;color:#cfd6e4}
+#sheet label{font-size:16px;display:flex;gap:8px;align-items:center;margin:8px 0}
+.mini{font-size:14px;color:#8190aa}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style>
+</head>
+<body>
+<header><h1>КНОПКА</h1><button class="gear" id="gear" aria-label="Настройки">⚙️</button></header>
+<div id="status">Держите кнопку и говорите</div>
+<div id="answer"></div>
+
+<div class="btns">
+  <button class="big" id="bAsk"><span>🎤</span>СПРОСИТЬ<small>держите и спрашивайте</small></button>
+  <button class="big" id="bSave"><span>✍️</span>ЗАПОМНИТЬ<small>держите и диктуйте</small></button>
+</div>
+
+<div class="row">
+  <input id="txt" placeholder="Или напишите здесь…" enterkeyhint="send">
+  <button id="tAsk">Спросить</button>
+  <button id="tSave">Записать</button>
+</div>
+
+<h2>Что записано (<span id="cnt">0</span>)</h2>
+<div id="list"></div>
+
+<div id="sheet"><div class="in">
+  <h2 style="margin-top:0;color:#fff">Настройки</h2>
+  <p id="keyHelp"><b>Ключ OpenAI</b> — это «пароль», чтобы приложение могло слушать и отвечать. Он хранится только в этом телефоне.</p>
+  <input type="password" id="key" placeholder="sk-..." autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="mini">Где взять: platform.openai.com → API keys → Create new secret key. На счёте OpenAI должно быть немного денег (хватит нескольких долларов на месяцы).</p>
+  <label><input type="checkbox" id="speak"> Читать ответы вслух</label>
+  <div class="bar">
+    <button class="btn" id="save" style="background:#2eb85c">Сохранить</button>
+    <button class="btn" id="close">Закрыть</button>
+  </div>
+  <h2>Копия записей</h2>
+  <p class="mini">Записи лежат в этом телефоне. Чтобы перенести на другой телефон или сохранить на всякий случай — сделайте копию.</p>
+  <div class="bar">
+    <button class="btn" id="exp">Скачать копию</button>
+    <button class="btn" id="imp">Загрузить копию</button>
+    <input type="file" id="file" accept=".json,application/json" style="display:none">
+  </div>
+</div></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+          set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let notes=LS.get('kn_notes',[]);
+let apiKey=LS.get('kn_key','');
+let speakOn=LS.get('kn_speak',true);
+let history=[];
+let busy=false;
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- вспомогательное ---------- */
+const MONTHS=['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+const pad=n=>String(n).padStart(2,'0');
+function fmt(ts){const d=new Date(ts);return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear()+', '+pad(d.getHours())+':'+pad(d.getMinutes())}
+function fmtFull(ts){const d=new Date(ts);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())}
+function setStatus(t){$('status').textContent=t}
+function vib(n){try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function persist(){LS.set('kn_notes',notes)}
+
+/* ---------- список записей ---------- */
+function render(){
+  $('cnt').textContent=notes.length;
+  const l=$('list');l.innerHTML='';
+  [...notes].sort((a,b)=>b.ts-a.ts).forEach(n=>{
+    const d=document.createElement('div');d.className='note';
+    d.innerHTML='<div class="t">'+esc(n.text)+'<div class="d">'+fmt(n.ts)+'</div></div><button data-a="e" aria-label="Изменить">✏️</button><button data-a="d" aria-label="Удалить">🗑️</button>';
+    d.querySelector('[data-a=e]').onclick=()=>{const v=prompt('Изменить запись:',n.text);if(v!==null&&v.trim()){n.text=v.trim();persist();render()}};
+    d.querySelector('[data-a=d]').onclick=()=>{if(confirm('Удалить эту запись?')){notes=notes.filter(x=>x.id!==n.id);persist();render()}};
+    l.appendChild(d);
+  });
+}
+function addNote(text){notes.push({id:Date.now()+Math.random().toString(36).slice(2,6),ts:Date.now(),text:text.trim()});persist();render()}
+
+/* ---------- OpenAI ---------- */
+function errText(r,body){
+  if(r.status===401)return 'Ключ не подошёл. Проверьте его в настройках ⚙️';
+  if(r.status===429)return 'На счёте OpenAI закончились деньги или слишком много запросов. Проверьте баланс на platform.openai.com';
+  return 'Ошибка '+r.status+(body&&body.error?': '+body.error.message:'');
+}
+async function transcribe(blob,ext){
+  const mk=model=>{const f=new FormData();f.append('file',blob,'rec.'+ext);f.append('model',model);return f};
+  let r=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+apiKey},body:mk('gpt-4o-mini-transcribe')});
+  if(!r.ok&&r.status!==401&&r.status!==429)r=await fetch('https://api.openai.com/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+apiKey},body:mk('whisper-1')});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(errText(r,j));
+  return (j.text||'').trim();
+}
+async function askAI(question){
+  const now=new Date();
+  const days=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  const mem=notes.length?[...notes].sort((a,b)=>a.ts-b.ts).map(n=>'['+fmtFull(n.ts)+'] '+n.text).join('\n'):'(записей пока нет)';
+  const sys='Ты — личный помощник с памятью. Сегодня '+fmtFull(now.getTime())+', '+days[now.getDay()]+'.\n'+
+   'Ниже записи пользователя — каждая с датой, когда её сделали.\n'+
+   'Если вопрос о том, что записано: отвечай по записям, коротко и просто. Слова вроде «10-го», «завтра», «в среду» понимай относительно даты записи. Если важно — назови, когда это было записано. Если в записях ответа нет — честно скажи об этом.\n'+
+   'Если вопрос общий — отвечай как обычный умный помощник: коротко, по делу, можно дать совет. Отвечай на том языке, на котором задан вопрос (обычно по-русски). Не используй списки и форматирование, если не просили.\n\n'+
+   'ЗАПИСИ:\n'+mem;
+  const msgs=[{role:'system',content:sys},...history.slice(-8),{role:'user',content:question}];
+  const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4o-mini',messages:msgs,temperature:0.3})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(errText(r,j));
+  const a=(j.choices&&j.choices[0]&&j.choices[0].message.content||'').trim();
+  history.push({role:'user',content:question},{role:'assistant',content:a});
+  return a;
+}
+
+/* ---------- озвучка ---------- */
+function unlockSpeech(){try{const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+function say(t){
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';u.rate=1;
+    const v=speechSynthesis.getVoices().find(v=>/^ru/i.test(v.lang));if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ---------- показ ответа ---------- */
+function showAnswer(q,a){
+  const box=$('answer');box.style.display='block';
+  box.innerHTML='<div class="q">'+esc(q)+'</div>'+esc(a)+'<br><button class="say">🔊 Прочитать</button>';
+  box.querySelector('.say').onclick=()=>say(a);
+  if(speakOn)say(a);
+}
+function showNote(t){
+  const box=$('answer');box.style.display='block';
+  box.innerHTML='<div class="q">Записано ✓</div>'+esc(t);
+}
+
+/* ---------- действия ---------- */
+function needKey(){if(!apiKey){openSheet();setStatus('Сначала вставьте ключ OpenAI');return true}return false}
+async function doSave(text){
+  if(!text){setStatus('Не расслышала. Попробуйте ещё раз');return}
+  addNote(text);showNote(text);setStatus('Готово. Запомнила');vib(60);
+}
+async function doAsk(text){
+  if(!text){setStatus('Не расслышала. Попробуйте ещё раз');return}
+  setStatus('Думаю…');
+  try{const a=await askAI(text);showAnswer(text,a);setStatus('Держите зелёную кнопку и спрашивайте дальше')}
+  catch(e){setStatus('⚠️ '+e.message)}
+}
+async function handleAudio(mode,blob,ext){
+  busy=true;setStatus('Распознаю…');
+  try{
+    const text=await transcribe(blob,ext);
+    if(mode==='save')await doSave(text);else await doAsk(text);
+  }catch(e){setStatus('⚠️ '+(e.message==='Failed to fetch'?'Нет интернета':e.message))}
+  busy=false;
+}
+
+/* ---------- запись голоса ---------- */
+let stream=null,rec=null,chunks=[],held=false,curMode=null,curBtn=null,t0=0,idle=null,mime='';
+function pickMime(){for(const t of ['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus']){try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}}return ''}
+async function getStream(){
+  clearTimeout(idle);
+  if(stream&&stream.getTracks().every(t=>t.readyState==='live'))return stream;
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  return stream;
+}
+function releaseLater(){clearTimeout(idle);idle=setTimeout(()=>{if(stream&&!held){stream.getTracks().forEach(t=>t.stop());stream=null}},20000)}
+
+async function press(mode,btn,ev){
+  ev.preventDefault();
+  if(busy)return;
+  if(needKey())return;
+  if(!window.MediaRecorder||!navigator.mediaDevices){setStatus('Этот браузер не умеет записывать звук. Откройте в Safari (iPhone) или Chrome (Android)');return}
+  held=true;curMode=mode;curBtn=btn;btn.classList.add('on');
+  try{btn.setPointerCapture(ev.pointerId)}catch(e){}
+  unlockSpeech();vib(25);
+  setStatus('Разрешите микрофон, если спросит…');
+  let s;
+  try{s=await getStream()}
+  catch(e){held=false;btn.classList.remove('on');setStatus('⚠️ Нет доступа к микрофону. Разрешите его в настройках телефона для этого сайта');return}
+  if(!held){btn.classList.remove('on');releaseLater();setStatus('Держите кнопку, пока говорите. Первый раз отпустите и нажмите снова');return}
+  mime=pickMime();
+  try{rec=new MediaRecorder(s,mime?{mimeType:mime}:undefined)}catch(e){rec=new MediaRecorder(s)}
+  chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.start();t0=Date.now();
+  setStatus(mode==='save'?'🔴 Говорите, что запомнить… (отпустите — запишу)':'🔴 Спрашивайте… (отпустите — отвечу)');
+}
+function release(ev){
+  if(!held)return;
+  held=false;
+  const btn=curBtn,mode=curMode;
+  if(btn)btn.classList.remove('on');
+  if(!rec||rec.state!=='recording'){return}
+  const r=rec;const dur=Date.now()-t0;
+  r.onstop=()=>{
+    releaseLater();
+    if(dur<700){setStatus('Слишком коротко. Держите кнопку, пока говорите');return}
+    const type=(r.mimeType||mime||'audio/webm');
+    const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+    const blob=new Blob(chunks,{type});
+    if(blob.size<1500){setStatus('Ничего не записалось. Попробуйте ещё раз');return}
+    handleAudio(mode,blob,ext);
+  };
+  try{r.stop()}catch(e){}
+  vib(20);
+}
+[['bAsk','ask'],['bSave','save']].forEach(([id,mode])=>{
+  const b=$(id);
+  b.addEventListener('pointerdown',e=>press(mode,b,e));
+  b.addEventListener('pointerup',release);
+  b.addEventListener('pointercancel',release);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){release();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}});
+
+/* ---------- текстовый ввод ---------- */
+async function textAction(mode){
+  const v=$('txt').value.trim();if(!v)return;
+  if(mode==='ask'&&needKey())return;
+  $('txt').value='';unlockSpeech();
+  if(mode==='save'){await doSave(v)}else{busy=true;await doAsk(v);busy=false}
+}
+$('tAsk').onclick=()=>textAction('ask');
+$('tSave').onclick=()=>textAction('save');
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter')textAction('ask')});
+
+/* ---------- настройки ---------- */
+function openSheet(){$('key').value=apiKey;$('speak').checked=speakOn;$('sheet').style.display='flex'}
+$('gear').onclick=openSheet;
+$('close').onclick=()=>{$('sheet').style.display='none'};
+$('save').onclick=()=>{
+  apiKey=$('key').value.trim();speakOn=$('speak').checked;
+  LS.set('kn_key',apiKey);LS.set('kn_speak',speakOn);
+  $('sheet').style.display='none';
+  setStatus(apiKey?'Сохранено. Держите кнопку и говорите':'Вставьте ключ OpenAI');
+};
+$('exp').onclick=()=>{
+  const b=new Blob([JSON.stringify({app:'knopka',notes},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download='knopka-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());
+    const arr=Array.isArray(j)?j:j.notes;
+    if(!Array.isArray(arr))throw 0;
+    const have=new Set(notes.map(n=>n.id));
+    arr.forEach(n=>{if(n&&n.text&&!have.has(n.id))notes.push({id:n.id||Date.now()+Math.random().toString(36).slice(2,6),ts:n.ts||Date.now(),text:String(n.text)})});
+    persist();render();alert('Готово. Записей теперь: '+notes.length);
+  }catch(err){alert('Не получилось прочитать файл')}
+  e.target.value='';
+};
+
+render();
+if(!apiKey){setStatus('Нажмите ⚙️ и вставьте ключ OpenAI');setTimeout(openSheet,400)}
+})();
+</script>
+</body>
+</html>
