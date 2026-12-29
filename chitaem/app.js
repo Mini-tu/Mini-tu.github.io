@@ -39,7 +39,14 @@ async function sayUnit(text,slow){
   const key=norm(text); const ok=await playFile(key);
   if(!ok) await tts(text, slow===true?0.6:(typeof slow==='number'?slow:0.85));
 }
-function sfx(name){ try{ const a=new Audio('audio/sfx_'+name+'.mp3'); a.volume=.8; const p=a.play(); if(p&&p.catch)p.catch(()=>{}); }catch(e){} }
+const sfxPool={};
+function sfx(name){ try{ const P=sfxPool[name]||(sfxPool[name]={a:[],i:0}); if(!P.a.length){ for(let k=0;k<3;k++){ const x=new Audio('audio/sfx_'+name+'.mp3'); x.preload='auto'; x.volume=.8; P.a.push(x); } }
+  const a=P.a[P.i++%P.a.length]; try{a.currentTime=0}catch(e){} const p=a.play(); if(p&&p.catch)p.catch(()=>{}); }catch(e){} }
+const LSAY={'ь':'мягкий знак','ъ':'твёрдый знак','?':'вопрос'};
+function sayLetter(ch){ ++seq; stopAll(); sayUnit(LSAY[ch]||ch,1); }
+// не даём экрану увеличиваться от двойных нажатий
+let _lt=0; document.addEventListener('touchend',e=>{ const n=Date.now(); if(n-_lt<350&&e.target.closest&&e.target.closest('button,.key,.chip,.fish,.pcat,.kitty'))e.preventDefault(); _lt=n; },{passive:false});
+['gesturestart','gesturechange','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 function flash(el,on){ if(el) el.classList.toggle('on',on); }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
@@ -331,7 +338,7 @@ function dictation(lid){
   const stageOf=()=>{ const f=prog.fed||0; return f>=9?3:f>=6?2:f>=3?1:0; };
   function showCat(){ const st=stageOf(); const src=CATIMG[st]; if(!pcat.src.endsWith(src)) pcat.src=src; pcat.dataset.st=st; }
   function bubble(text,x,y){ const b=document.createElement('div'); b.className='say'; b.textContent=text; b.style.left=Math.max(6,Math.min(innerWidth-170,x))+'px'; b.style.top=y+'px'; document.body.appendChild(b); setTimeout(()=>b.remove(),1400); }
-  decay(); showCat(); setInterval(()=>{ decay(); showCat(); },60000);
+  decay(); showCat(); clearInterval(window._dti); window._dti=setInterval(()=>{ decay(); showCat(); },60000);
   const FC=['#ffb36b','#ff8fb1','#7fd1ff','#9be3a8','#c9a7ff','#ffd95e'];
   const fishSVG=c=>'<svg viewBox="0 0 84 50" width="100%" height="100%"><path d="M58 25L80 8Q73 25 80 42Z" fill="'+c+'" stroke="#2a2230" stroke-width="3" stroke-linejoin="round"/><ellipse cx="34" cy="25" rx="28" ry="18" fill="'+c+'" stroke="#2a2230" stroke-width="3"/><path d="M30 8Q38 0 46 9" fill="'+c+'" stroke="#2a2230" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M42 14q4 11 0 22M50 17q3 8 0 16" fill="none" stroke="#2a2230" stroke-opacity=".3" stroke-width="2.5" stroke-linecap="round"/><circle cx="20" cy="21" r="5" fill="#fff" stroke="#2a2230" stroke-width="2"/><circle cx="19" cy="21.5" r="2.2" fill="#2a2230"/><path d="M12 30q4 4 8 0" fill="none" stroke="#2a2230" stroke-width="2.5" stroke-linecap="round"/><circle cx="27" cy="30" r="3" fill="#ff7aa8" fill-opacity=".55"/></svg>';
   const SLOTS=6;
@@ -394,16 +401,16 @@ function dictation(lid){
   }
   // клавиатура
   let ki=0;
-  function mk(label,cls,fn,vc){
+  function mk(label,cls,fn,vc,nopop){
     const b=el('<button class="key k'+(ki%5)+' ic'+(ki%4)+(cls?' '+cls:'')+(vc?' '+vc:'')+'">'+label+'</button>'); ki++;
     const wide=/w2|w4|w5/.test(cls||'');
-    b.onclick=()=>{ sfx('pop'); fn(); if(!wide){ b.classList.add('cat'); clearTimeout(b._t); b._t=setTimeout(()=>b.classList.remove('cat'),230); } }; return b;
+    b.onclick=()=>{ if(!nopop) sfx('pop'); fn(); if(!wide){ b.classList.add('cat'); clearTimeout(b._t); b._t=setTimeout(()=>b.classList.remove('cat'),230); } }; return b;
   }
-  const letterKey=ch=>mk(ch,'',()=>addKey(ch), VOW.includes(ch)?'v':(ch==='ь'||ch==='ъ'?'sg':'c'));
+  const letterKey=ch=>mk(ch,'',()=>{ addKey(ch); sayLetter(ch); }, VOW.includes(ch)?'v':(ch==='ь'||ch==='ъ'?'sg':'c'), true);
   KB.forEach(r=>{ const row=el('<div class="kr"></div>'); r.forEach(ch=>row.appendChild(letterKey(ch))); kb.appendChild(row); });
   const r4=el('<div class="kr"></div>');
   r4.appendChild(letterKey('ё')); r4.appendChild(letterKey('ъ'));
-  r4.appendChild(mk('?','',()=>addKey('?'),'sg'));
+  r4.appendChild(mk('?','',()=>{ addKey('?'); sayLetter('?'); },'sg',true));
   r4.appendChild(mk('пробел','w4 small',()=>{ if(buf&&!buf.endsWith(' ')) addKey(' '); },'c'));
   r4.appendChild(mk('⌫','w2 del',back,'c'));
   r4.appendChild(mk('✓','w2 okk',check,'c'));
