@@ -173,6 +173,7 @@ function home(){
   const ht=el('<div class="top" style="margin-top:2px"><div class="banner f5" style="flex:1"><div class="bigtitle fit1">Читаем по-русски</div></div><button class="spk" aria-label="диктант">'+SPK+'</button></div>');
   ht.querySelector('.spk').onclick=()=>{location.hash='dict'}; $app.appendChild(ht);
   const box=el('<div class="home-btns"></div>');
+  { const [pl,pr]=BTN[9]; const vb=el('<button class="lbtn" style="background-image:url(img/btn9.webp);aspect-ratio:'+BTNAR[9]+';padding-left:'+pl+'%;padding-right:'+pr+'%"><span class="lt">Гласные</span></button>'); vb.onclick=()=>{location.hash='vowels'}; box.appendChild(vb); }
   L.forEach(l=>{
     const [pl,pr]=BTN[l.btn]||[30,22];
     const b=el('<button class="lbtn" style="background-image:url(img/btn'+l.btn+'.webp);aspect-ratio:'+BTNAR[l.btn]+';padding-left:'+pl+'%;padding-right:'+pr+'%"><span class="lt">'+l.title+'</span></button>');
@@ -250,30 +251,46 @@ function dictPool(lid,level){
   return out;
 }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
-function dictation(lid){
+const VSETS=[{label:'Е И',l:['е','и']},{label:'Е У',l:['е','у']},{label:'И У',l:['и','у']},{label:'У Ю',l:['у','ю']},{label:'Ю Е',l:['ю','е']},{label:'все',l:['а','е','и','о','у','ы','э','ю','я']}];
+let vset=0, vblind=false;
+function genPattern(){
+  const L=VSETS[vset].l, lens=[1,2,2,3,4,5], gcount=Math.random()<.5?2:3, groups=[]; let total=0;
+  for(let g=0;g<gcount;g++){ let n=lens[Math.floor(Math.random()*lens.length)]; if(total+n>8) n=Math.max(1,8-total); if(total>=8) break;
+    const arr=[]; for(let i=0;i<n;i++) arr.push(L[Math.floor(Math.random()*L.length)]); groups.push(arr); total+=n; }
+  const ans=groups.map(g=>g.join('')).join(' ');
+  if(L.length>1 && new Set(ans.replace(/ /g,'')).size<2) return genPattern();
+  return {say:ans,ans:ans,hint:ans,groups:groups};
+}
+function dictation(lid,T){
   try{ new Image().src='img/keycat.webp'; }catch(e){}
   stopAll(); noCats=true; setBg(5); $app.innerHTML=''; $app.className='dictmode';
   const root=el('<div class="dict"></div>');
-  const top=el('<div class="top"><button class="back" aria-label="назад">←</button><div class="banner f5" style="flex:1"><div class="bigtitle fit1">Диктант</div></div><div class="score">🐾 <span id="sc">0</span></div></div>');
+  const top=el('<div class="top"><button class="back" aria-label="назад">←</button><div class="banner f5" style="flex:1"><div class="bigtitle fit1">'+(T?'Гласные':'Диктант')+'</div></div><div class="score">🐾 <span id="sc">0</span></div></div>');
   top.querySelector('.back').onclick=()=>{location.hash=lid?('l-'+lid):'home'};
   root.appendChild(top);
   const modes=el('<div class="modes"></div>');
-  [1,2,3,4,0].forEach(m=>{
+  if(T){
+    VSETS.forEach((st,i)=>{ const b=el('<button class="mode'+(vset===i?' sel':'')+'">'+st.label+'</button>'); b.onclick=()=>{ vset=i; dictation(lid,T); }; modes.appendChild(b); });
+  }
+  (T?[]:[1,2,3,4,0]).forEach(m=>{
     const done=m&&prog.done[m];
     const b=el('<button class="mode'+(dlevel===m?' sel':'')+'">'+(m?m:'все')+(done?' ⭐':'')+'</button>');
     b.onclick=()=>{ dlevel=m; dq=[]; dictation(lid); }; modes.appendChild(b);
   });
   root.appendChild(modes);
+  if(T){ const mm=el('<div class="modes"></div>');
+    [['👀 Смотри',false],['👂 Слушай',true]].forEach(([t,bl])=>{ const b=el('<button class="mode'+(vblind===bl?' sel':'')+'">'+t+'</button>'); b.onclick=()=>{ vblind=bl; dictation(lid,T); }; mm.appendChild(b); });
+    root.appendChild(mm); }
   const dtop=el('<div class="dtop"><div class="fishbox"></div><div class="fcount"></div><button class="spk big" aria-label="послушать">'+SPK.replace('width="32" height="32"','width="46" height="46"')+'</button><button class="spk skip" aria-label="дальше">➜</button><img class="pcat" src="img/cat3solo.webp" alt="" draggable="false"></div>');
   root.appendChild(dtop);
-  const inp=el('<div class="banner f1 dinput"><div class="typed"></div></div>'); root.appendChild(inp);
+  const inp=el('<div class="banner f1 dinput"><div class="typed"></div></div>'); let tgt=null; if(T){ tgt=el('<div class="target"></div>'); root.appendChild(tgt); } root.appendChild(inp);
   const ldesc=el('<div class="ldesc"></div>'); root.appendChild(ldesc);
   const msg=el('<div class="dmsg"></div>'); root.appendChild(msg);
   const kb=el('<div class="kb"></div>'); root.appendChild(kb);
   $app.appendChild(root);
 
-  let pool=dictPool(lid,dlevel); if(pool.length<3) pool=dictPool(lid,0);
-  function showDesc(){ const n=prog.ok[dlevel]||0; ldesc.textContent=(dlevel?('Уровень '+dlevel+': '):'')+LVDESC[dlevel]+(dlevel?(' · '+Math.min(n,DONE_N)+'/'+DONE_N):''); }
+  let pool=T?[]:dictPool(lid,dlevel); if(!T&&pool.length<3) pool=dictPool(lid,0);
+  function showDesc(){ if(T){ ldesc.textContent=vblind?'Слушай буквы и набирай':'Смотри на буквы и нажимай: каждая звучит'; return; } const n=prog.ok[dlevel]||0; ldesc.textContent=(dlevel?('Уровень '+dlevel+': '):'')+LVDESC[dlevel]+(dlevel?(' · '+Math.min(n,DONE_N)+'/'+DONE_N):''); }
   showDesc();
   let cur=null, buf='', pos=0, tries=0, status=null, locked=false;
   let locks=0, pendingSpeak=false;   // пока котик ест или мурлычет, вопрос не озвучивается
@@ -303,11 +320,14 @@ function dictation(lid){
     else pos=[...buf].length;
     render();
   });
-  async function speak(){ const my=++seq; stopAll(); spk.classList.add('on'); await sayUnit(cur.say,0.7); if(my===seq) spk.classList.remove('on'); else spk.classList.remove('on'); }
+  async function speak(){ const my=++seq; stopAll(); spk.classList.add('on');
+    if(T){ for(let gi=0;gi<cur.groups.length;gi++){ for(const ch of cur.groups[gi]){ if(my!==seq) return; await sayUnit(ch,1); await wait(450); } await wait(700); } if(my===seq) spk.classList.remove('on'); return; }
+    await sayUnit(cur.say,0.7); if(my===seq) spk.classList.remove('on'); else spk.classList.remove('on'); }
   function next(){
-    if(!dq.length) dq=shuffle(pool.slice());
-    cur=dq.pop(); buf=''; pos=0; tries=0; status=null; locked=false; msg.textContent=''; msg.className='dmsg'; render();
-    speakSoon();
+    if(!T&&!dq.length) dq=shuffle(pool.slice());
+    cur=T?genPattern():dq.pop(); buf=''; pos=0; tries=0; status=null; locked=false; msg.textContent=''; msg.className='dmsg'; render();
+    if(T){ tgt.innerHTML=vblind?'<span class="q">👂 ?</span>':cur.groups.map(g=>'<span class="g">'+g.map(c=>'<span class="tc">'+c+'</span>').join('')+'</span>').join(''); }
+    if(!T||vblind) speakSoon();
   }
   function addKey(ch){ if(locked) return; status=null; const c=[...buf]; if(c.length<40){ c.splice(pos,0,ch); buf=c.join(''); pos++; } render(); }
   function back(){ if(locked) return; status=null; if(pos>0){ const c=[...buf]; c.splice(pos-1,1); buf=c.join(''); pos--; } render(); }
@@ -318,7 +338,7 @@ function dictation(lid){
       locked=true; status=[...buf].map(()=>'good'); render(); sfx('bubble'); dscore++; sc.textContent=dscore;
       msg.className='dmsg ok'; msg.textContent='Молодец! '+cur.ans+((cur.ans.includes('?')&&!buf.includes('?'))?'  (не забудь «?»)':'');
       let up=false;
-      if(dlevel){ prog.ok[dlevel]=(prog.ok[dlevel]||0)+1; showDesc();
+      if(dlevel&&!T){ prog.ok[dlevel]=(prog.ok[dlevel]||0)+1; showDesc();
         if(prog.ok[dlevel]>=DONE_N && !prog.done[dlevel]){ prog.done[dlevel]=1; up=dlevel<4; msg.textContent='Уровень '+dlevel+' пройден! 🎉'+(up?' Переходим на '+(dlevel+1):''); } }
       saveProg(); dropFish();
       if(up){ setTimeout(()=>{ dlevel++; dq=[]; dictation(lid); },2600); } else setTimeout(next,2200);
@@ -451,6 +471,7 @@ function route(){
   const h=location.hash.replace('#','');
   if(h.startsWith('l-')){ const l=L.find(x=>'l-'+x.id===h); if(l) return lesson(l); }
   if(h==='audio-list') return audioList();
+  if(h==='vowels') return dictation(null,true);
   if(h==='dict') return dictation(null);
   if(h.startsWith('dict-')){ const id=h.slice(5); if(L.find(x=>x.id===id)) return dictation(id); }
   home();
