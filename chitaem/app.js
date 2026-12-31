@@ -254,7 +254,9 @@ function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.rando
 const VSETS=[{label:'Е И',l:['е','и']},{label:'Е У',l:['е','у']},{label:'И У',l:['и','у']},{label:'У Ю',l:['у','ю']},{label:'Ю Е',l:['ю','е']},{label:'все',l:['а','е','и','о','у','ы','э','ю','я']}];
 let vset=0, vblind=false;
 function genPattern(){
-  const L=VSETS[vset].l, lens=[1,2,2,3,4,5], gcount=Math.random()<.5?2:3, groups=[]; let total=0;
+  const L=VSETS[vset].l, lens=[1,2,2,3,4,5], gcount=vblind?1:(Math.random()<.5?2:3), groups=[]; let total=0;
+  if(vblind){ const n=2+Math.floor(Math.random()*5), arr=[]; for(let i=0;i<n;i++) arr.push(L[Math.floor(Math.random()*L.length)]);
+    if(L.length>1 && new Set(arr).size<2) return genPattern(); return {say:arr.join(''),ans:arr.join(''),hint:arr.join(''),groups:[arr]}; }
   for(let g=0;g<gcount;g++){ let n=lens[Math.floor(Math.random()*lens.length)]; if(total+n>8) n=Math.max(1,8-total); if(total>=8) break;
     const arr=[]; for(let i=0;i<n;i++) arr.push(L[Math.floor(Math.random()*L.length)]); groups.push(arr); total+=n; }
   const ans=groups.map(g=>g.join('')).join(' ');
